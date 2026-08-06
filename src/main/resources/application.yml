@@ -1,0 +1,199 @@
+# ================================================================
+# application.yml — Portail Communautaire RDC
+# Spring Boot 4.0.5 | Spring Framework 7 | Hibernate ORM 7
+# ================================================================
+
+spring:
+  application:
+    name: portail-communautaire-api
+
+  # ── Base de données ────────────────────────────────────────
+  datasource:
+    url:      jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:portail_rdc}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:Asyst@123}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size:  5     # Petit VPS — ne pas dépasser
+      minimum-idle:       2
+      connection-timeout: 20000
+      idle-timeout:       300000
+      pool-name:          PortailHikariPool
+
+  jpa:
+    defer-datasource-initialization: true
+    generate-ddl: false
+    hibernate:
+      ddl-auto: validate        # Flyway gère le schéma, pas Hibernate
+    show-sql: false
+    open-in-view: false         # Désactivé pour éviter les N+1 queries
+    properties:
+      hibernate:
+        # Hibernate ORM 7 — format compatible Hibernate Spatial + PostGIS
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: false
+        jdbc:
+          batch_size: 20        # Inserts en batch pour les mises à jour annuaire
+          fetch_size: 50
+        default_schema: public
+        # Hibernate ORM 7 : nouvelle syntaxe pour les types géométriques
+        spatial:
+          enabled: true
+
+  sql:
+    init:
+      mode: always
+  # ── Flyway ─────────────────────────────────────────────────
+  flyway:
+    enabled:               true
+    locations:             classpath:db/migration
+    baseline-on-migrate:   true
+    validate-on-migrate:   true
+    out-of-order:          false
+
+  # ── Cache Caffeine — économise la bande passante ─────────
+  cache:
+    type: caffeine
+    caffeine:
+      spec: maximumSize=1000,expireAfterWrite=10m
+
+  # ── Mail ───────────────────────────────────────────────────
+  mail:
+    host:     ${MAIL_HOST:smtp.gmail.com}
+    port:     ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth:            true
+      mail.smtp.starttls.enable: true
+
+  # ── Jackson ────────────────────────────────────────────────
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      # Les constantes disponibles dans Jackson 3
+      WRITE_CHAR_ARRAYS_AS_JSON_ARRAYS: false
+      WRITE_EMPTY_JSON_ARRAYS: false
+      WRITE_SELF_REFERENCES_AS_NULL: false
+      WRITE_SINGLE_ELEM_ARRAYS_UNWRAPPED: false
+      WRAP_ROOT_VALUE: false
+      WRAP_EXCEPTIONS: true
+      INDENT_OUTPUT: false
+      FAIL_ON_EMPTY_BEANS: false
+      FAIL_ON_SELF_REFERENCES: false
+      FAIL_ON_UNWRAPPED_TYPE_IDENTIFIERS: false
+      FAIL_ON_ORDER_MAP_BY_INCOMPARABLE_KEY: false
+      APPLY_JSON_INCLUDE_FOR_CONTAINERS: false
+      CLOSE_CLOSEABLE: false
+      EAGER_SERIALIZER_FETCH: false
+      FLUSH_AFTER_WRITE_VALUE: false
+      ORDER_MAP_ENTRIES_BY_KEYS: false
+      USE_EQUALITY_FOR_OBJECT_ID: false
+    deserialization:
+      FAIL_ON_UNKNOWN_PROPERTIES: false
+    time-zone: Africa/Kinshasa
+# ── Serveur ───────────────────────────────────────────────
+server:
+  port: ${PORT:8095}
+  servlet:
+    context-path: /api
+  compression:
+    enabled:           true    # Crucial pour faible bande passante
+    mime-types:        application/json,text/html,text/plain
+    min-response-size: 1024
+
+# ── Actuator ──────────────────────────────────────────────
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+
+# ── CORS — Angular PWA ────────────────────────────────────
+app:
+  cors:
+    allowed-origins:
+      - http://localhost:4200
+      - https://portail.ton-association.cd
+    allowed-methods:  GET,POST,PUT,PATCH,DELETE,OPTIONS
+    allow-credentials: true
+    max-age:          3600
+
+  # ── JWT ───────────────────────────────────────────────────
+  jwt:
+    secret:              ${JWT_SECRET:REMPLACER_PAR_256_BITS_MIN_EN_PROD}
+    expiration-ms:       86400000      # 24h
+    refresh-expiration-ms: 604800000   # 7 jours
+
+  # ── SMS ───────────────────────────────────────────────────
+  sms:
+    # Mode : KANNEL (HTTP vers daemon Kannel) | MODEM (port série USB direct)
+    mode: ${SMS_MODE:KANNEL}
+
+    kannel:
+      url:      ${KANNEL_URL:http://localhost:13013/cgi-bin/sendsms}
+      username: ${KANNEL_USER:kannel}
+      password: ${KANNEL_PASSWORD:changeme}
+      from:     ${KANNEL_FROM:PortailRDC}
+
+    modem:
+      port:     ${MODEM_PORT:/dev/ttyUSB0}
+      baud-rate: 19200
+
+    rate-limit:
+      max-per-number-per-day: 10
+
+  # ── Annuaire ───────────────────────────────────────────────
+  annuaire:
+    export-pdf-path:    /tmp/exports
+    sync-page-size:     50
+    default-radius-km:  10
+    moderateurs-email:  ${MODERATEURS_EMAIL:moderateur@ton-association.cd}
+
+  # ── Signalements ────────────────────────────────────────────
+  signalements:
+    max-photos:         2
+    photo-max-size-kb:  500
+
+# ── SpringDoc ─────────────────────────────────────────────
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path:    /swagger-ui.html
+    enabled: ${SWAGGER_ENABLED:true}
+
+# ── Logging ───────────────────────────────────────────────
+logging:
+  level:
+    root:                       INFO
+    cd.asso:                    DEBUG
+    org.hibernate.SQL:          WARN
+    org.springframework.security: WARN
+  file:
+    name: logs/portail-api.log
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history:   7
+
+---
+# ── PROFIL PROD ───────────────────────────────────────────
+spring:
+  config:
+    activate:
+      on-profile: prod
+  jpa:
+    show-sql: false
+
+logging:
+  level:
+    root:    WARN
+    cd.asso: INFO
+
+springdoc:
+  swagger-ui:
+    enabled: false

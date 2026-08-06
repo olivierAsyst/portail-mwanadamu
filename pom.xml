@@ -1,0 +1,464 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+         https://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+  <modelVersion>4.0.0</modelVersion>
+
+  <!-- ================================================================
+       PORTAIL COMMUNAUTAIRE — EST RDC
+       Backend Spring Boot 4.0.5 | Spring Framework 7
+       Java 21 | Jakarta EE 11 | Hibernate 7 | Tomcat 11
+       ================================================================ -->
+
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.0.5</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>cd.asso</groupId>
+  <artifactId>portail-communautaire-api</artifactId>
+  <version>1.0.0-SNAPSHOT</version>
+  <packaging>jar</packaging>
+
+  <name>Portail Communautaire RDC — API</name>
+  <description>
+    API REST du portail communautaire hors-ligne (PWA + SMS).
+    Modules : Annuaire local, Signalements géolocalisés, Alertes SMS.
+    Spring Boot 4.0.5 | Spring Framework 7 | Hibernate ORM 7 | Jakarta EE 11
+  </description>
+
+  <!-- ================================================================
+       PROPRIÉTÉS GLOBALES
+       ================================================================ -->
+  <properties>
+    <!-- Java — 17 minimum requis par Spring Boot 4, 21 LTS recommandé -->
+    <java.version>21</java.version>
+    <maven.compiler.source>21</maven.compiler.source>
+    <maven.compiler.target>21</maven.compiler.target>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+    <!-- ── Versions non gérées par le BOM Spring Boot 4.0.5 ── -->
+
+    <!-- JWT -->
+    <jjwt.version>0.12.6</jjwt.version>
+
+    <!-- MapStruct — mapping DTO ↔ Entity à la compilation -->
+    <mapstruct.version>1.6.3</mapstruct.version>
+
+    <!-- SpringDoc OpenAPI 3 — compatible Spring Boot 4 / Spring Framework 7 -->
+    <springdoc.version>3.0.0</springdoc.version>
+
+    <!-- iText 8 pour l'export PDF de l'annuaire -->
+    <itext.version>8.0.5</itext.version>
+
+    <!-- PostGIS JDBC — coordonnées GPS -->
+    <postgis-jdbc.version>2024.1.0</postgis-jdbc.version>
+
+    <!-- jSerialComm — port série USB pour modem GSM (remplace RxTx obsolète) -->
+    <jserialcomm.version>2.11.0</jserialcomm.version>
+
+    <!-- Testcontainers -->
+    <testcontainers.version>1.21.0</testcontainers.version>
+
+    <!-- Slugify — URLs propres pour l'annuaire -->
+    <slugify.version>3.0.7</slugify.version>
+  </properties>
+
+  <!-- ================================================================
+       DÉPENDANCES
+       ================================================================ -->
+  <dependencies>
+
+    <!-- ────────────────────────────────────────────────
+         1. SPRING BOOT CORE — Web & Validation
+         ──────────────────────────────────────────────── -->
+
+    <!-- API REST — Jakarta Servlet 6.1 / Tomcat 11 -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+
+    <!-- Validation Jakarta Bean Validation 3.1 (@NotNull, @Size, @Email…) -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+
+    <!-- Spring Security 7 — JWT + CORS -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-security</artifactId>
+    </dependency>
+
+    <!-- Actuator — /health /info /metrics pour monitoring VPS -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+
+    <!-- Cache Caffeine — mise en cache de l'annuaire (économie bande passante) -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-cache</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.github.ben-manes.caffeine</groupId>
+      <artifactId>caffeine</artifactId>
+      <!-- Version gérée par Spring Boot BOM -->
+    </dependency>
+
+    <!-- Mail — notifications email aux modérateurs -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-mail</artifactId>
+    </dependency>
+
+    <!-- Quartz Scheduler — jobs cron : SMS groupés, nettoyage, rapports -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-quartz</artifactId>
+    </dependency>
+
+    <!-- DevTools — rechargement à chaud en développement local -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-devtools</artifactId>
+      <scope>runtime</scope>
+      <optional>true</optional>
+    </dependency>
+
+    <!-- ────────────────────────────────────────────────
+         2. BASE DE DONNÉES — PostgreSQL + PostGIS
+         ──────────────────────────────────────────────── -->
+
+    <!-- Spring Data JPA — Hibernate ORM 7 (JPA 3.2) -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-data-jpa</artifactId>
+    </dependency>
+
+    <!-- Driver PostgreSQL -->
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>runtime</scope>
+      <!-- Version gérée par Spring Boot BOM (≥ 42.7.x) -->
+    </dependency>
+
+    <!-- PostGIS JDBC — stockage et requêtes spatiales des coordonnées GPS
+         Prérequis VPS : apt install postgresql-15-postgis-3
+         Utilisation : ST_DWithin(position::geography, ST_MakePoint(lon,lat)::geography, 5000) -->
+    <dependency>
+      <groupId>net.postgis</groupId>
+      <artifactId>postgis-jdbc</artifactId>
+      <version>${postgis-jdbc.version}</version>
+    </dependency>
+
+    <!-- Hibernate Spatial — supporte @Column(columnDefinition="geometry(Point,4326)")
+         Version gérée par Spring Boot 4 BOM (Hibernate ORM 7.x) -->
+    <dependency>
+      <groupId>org.hibernate.orm</groupId>
+      <artifactId>hibernate-spatial</artifactId>
+      <!-- Intentionnellement sans version — Spring Boot BOM gère Hibernate 7 -->
+    </dependency>
+
+    <!-- Flyway — migrations de schéma versionnées (V1__init.sql, V2__...) -->
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-core</artifactId>
+      <!-- Version gérée par le BOM -->
+    </dependency>
+    <!-- Support PostgreSQL pour Flyway -->
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-database-postgresql</artifactId>
+      <!-- Version gérée par le BOM -->
+    </dependency>
+
+    <!-- HikariCP — pool de connexions (inclus dans spring-boot-starter-data-jpa)
+         Configuration via spring.datasource.hikari.maximum-pool-size=5 sur petit VPS -->
+
+    <!-- ────────────────────────────────────────────────
+         3. SÉCURITÉ — JWT (JJWT 0.12.x)
+         ──────────────────────────────────────────────── -->
+
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-api</artifactId>
+      <version>${jjwt.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-impl</artifactId>
+      <version>${jjwt.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.jsonwebtoken</groupId>
+      <artifactId>jjwt-jackson</artifactId>
+      <version>${jjwt.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+
+    <!-- ────────────────────────────────────────────────
+         4. SMS — jSerialComm + Kannel HTTP
+         ──────────────────────────────────────────────── -->
+
+    <!-- jSerialComm — communication port série USB avec modem GSM
+         Remplace RxTx (obsolète depuis 2007, incompatible Java 17+)
+         Compatible Linux/Windows/macOS, Java 17+, ARM64 (Raspberry Pi, VPS ARM)
+         Testé avec Huawei E1750, E3131, E173 sous Ubuntu 22.04 -->
+    <dependency>
+      <groupId>com.fazecast</groupId>
+      <artifactId>jSerialComm</artifactId>
+      <version>${jserialcomm.version}</version>
+    </dependency>
+
+    <!-- RestClient Spring Framework 7 est utilisé pour les appels HTTP vers Kannel.
+         Aucune dépendance supplémentaire nécessaire — RestClient est inclus
+         dans spring-boot-starter-web depuis Spring Boot 3.2 / Spring Framework 6.1 -->
+
+    <!-- ────────────────────────────────────────────────
+         5. EXPORT PDF — iText 8
+         ──────────────────────────────────────────────── -->
+
+    <!-- iText 8 BOM — import du catalogue de dépendances iText -->
+    <dependency>
+      <groupId>com.itextpdf</groupId>
+      <artifactId>itext-core</artifactId>
+      <version>${itext.version}</version>
+      <type>pom</type>
+    </dependency>
+
+    <!-- Module kernel iText — création et manipulation de documents PDF -->
+    <dependency>
+      <groupId>com.itextpdf</groupId>
+      <artifactId>kernel</artifactId>
+      <version>${itext.version}</version>
+    </dependency>
+
+    <!-- Module layout iText — mise en page, paragraphes, tableaux -->
+    <dependency>
+      <groupId>com.itextpdf</groupId>
+      <artifactId>layout</artifactId>
+      <version>${itext.version}</version>
+    </dependency>
+
+    <!-- ────────────────────────────────────────────────
+         6. DOCUMENTATION API — SpringDoc OpenAPI 3
+         ──────────────────────────────────────────────── -->
+
+    <!-- SpringDoc 3.x — compatible Spring Boot 4 / Spring Framework 7
+         Expose /swagger-ui.html et /v3/api-docs -->
+    <dependency>
+      <groupId>org.springdoc</groupId>
+      <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+      <version>${springdoc.version}</version>
+    </dependency>
+
+    <!-- ────────────────────────────────────────────────
+         7. MAPPING — MapStruct
+         ──────────────────────────────────────────────── -->
+
+    <!-- MapStruct — génère les mappers DTO ↔ Entity à la compilation
+         Zéro reflection, performance optimale, compatible records Java 21 -->
+    <dependency>
+      <groupId>org.mapstruct</groupId>
+      <artifactId>mapstruct</artifactId>
+      <version>${mapstruct.version}</version>
+    </dependency>
+
+    <!-- ────────────────────────────────────────────────
+         8. UTILITAIRES
+         ──────────────────────────────────────────────── -->
+
+    <!-- Lombok — @Getter @Setter @Builder @Slf4j @RequiredArgsConstructor -->
+    <dependency>
+      <groupId>org.projectlombok</groupId>
+      <artifactId>lombok</artifactId>
+      <optional>true</optional>
+      <!-- Version gérée par le BOM -->
+    </dependency>
+
+    <!-- Apache Commons Lang 3 — StringUtils, ObjectUtils, etc. -->
+    <dependency>
+      <groupId>org.apache.commons</groupId>
+      <artifactId>commons-lang3</artifactId>
+      <!-- Version gérée par le BOM -->
+    </dependency>
+
+    <!-- Slugify — génère des slugs URL-safe pour l'annuaire
+         Ex: "Pharmacie du Centre" → "pharmacie-du-centre" -->
+    <dependency>
+      <groupId>com.github.slugify</groupId>
+      <artifactId>slugify</artifactId>
+      <version>${slugify.version}</version>
+    </dependency>
+
+      <dependency>
+          <groupId>com.ibm.icu</groupId>
+          <artifactId>icu4j</artifactId>
+          <version>78.2</version>
+      </dependency>
+    <!-- ────────────────────────────────────────────────
+         9. TESTS
+         ──────────────────────────────────────────────── -->
+
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+
+    <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+
+    <!-- Testcontainers — PostgreSQL + PostGIS réels en tests (pas de H2) -->
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>postgresql</artifactId>
+      <version>${testcontainers.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${testcontainers.version}</version>
+      <scope>test</scope>
+    </dependency>
+
+  </dependencies>
+
+  <!-- ================================================================
+       BUILD — PLUGINS
+       ================================================================ -->
+  <build>
+    <plugins>
+
+      <!-- ── Spring Boot Maven Plugin — JAR exécutable en couches ── -->
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <!-- Exclure Lombok du JAR final (annotation processor uniquement) -->
+          <excludes>
+            <exclude>
+              <groupId>org.projectlombok</groupId>
+              <artifactId>lombok</artifactId>
+            </exclude>
+          </excludes>
+          <!-- Layered JAR : optimise les images Docker (cache des dépendances) -->
+          <layers>
+            <enabled>true</enabled>
+          </layers>
+          <!-- Support GraalVM Native Image (optionnel) -->
+          <image>
+            <builder>paketobuildpacks/builder-jammy-java-tiny:latest</builder>
+          </image>
+        </configuration>
+      </plugin>
+
+      <!-- ── Compiler Maven Plugin — Lombok + MapStruct à la compilation ── -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <source>21</source>
+          <target>21</target>
+          <!-- Préserve les noms de paramètres pour MapStruct et Spring -->
+          <parameters>true</parameters>
+          <annotationProcessorPaths>
+            <!-- ORDRE IMPORTANT : Lombok AVANT MapStruct -->
+            <path>
+              <groupId>org.projectlombok</groupId>
+              <artifactId>lombok</artifactId>
+              <version>${lombok.version}</version>
+            </path>
+            <path>
+              <groupId>org.mapstruct</groupId>
+              <artifactId>mapstruct-processor</artifactId>
+              <version>${mapstruct.version}</version>
+            </path>
+          </annotationProcessorPaths>
+          <compilerArgs>
+            <!-- MapStruct utilise les noms de paramètres pour le mapping -->
+            <arg>-Amapstruct.defaultComponentModel=spring</arg>
+            <arg>-Amapstruct.unmappedTargetPolicy=WARN</arg>
+          </compilerArgs>
+        </configuration>
+      </plugin>
+
+      <!-- ── Flyway Maven Plugin — migrations manuelles en CLI ── -->
+      <!-- Usage : mvn flyway:migrate -Dflyway.url=jdbc:postgresql://... -->
+      <plugin>
+        <groupId>org.flywaydb</groupId>
+        <artifactId>flyway-maven-plugin</artifactId>
+        <configuration>
+<!--          <url>${env.FLYWAY_URL}</url>-->
+<!--          <user>${env.FLYWAY_USER}</user>-->
+<!--          <password>${env.FLYWAY_PASSWORD}</password>-->
+          <locations>filesystem:src/main/resources/db/migration</locations>
+        </configuration>
+      </plugin>
+
+      <!-- ── Surefire — Tests unitaires en parallèle ── -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <parallel>methods</parallel>
+          <threadCount>4</threadCount>
+          <forkCount>1</forkCount>
+        </configuration>
+      </plugin>
+
+    </plugins>
+  </build>
+
+  <!-- ================================================================
+       PROFILS — dev / prod
+       ================================================================ -->
+  <profiles>
+
+    <!-- Profil DEV (actif par défaut) -->
+    <profile>
+      <id>dev</id>
+      <activation>
+        <activeByDefault>true</activeByDefault>
+      </activation>
+      <properties>
+        <spring.profiles.active>dev</spring.profiles.active>
+      </properties>
+    </profile>
+
+    <!-- Profil PROD — JAR optimisé, skip tests unitaires -->
+    <profile>
+      <id>prod</id>
+      <properties>
+        <spring.profiles.active>prod</spring.profiles.active>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <configuration>
+              <!-- En prod : skip les tests unitaires, garder seulement les ITs -->
+              <skipTests>true</skipTests>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+
+  </profiles>
+
+</project>
