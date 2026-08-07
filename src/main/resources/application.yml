@@ -117,6 +117,7 @@ app:
   cors:
     allowed-origins:
       - http://localhost:4200
+      - http://192.168.30.159:4200
       - https://portail.ton-association.cd
     allowed-methods:  GET,POST,PUT,PATCH,DELETE,OPTIONS
     allow-credentials: true
