@@ -19,35 +19,21 @@ import org.springframework.stereotype.Service;
 public class AnnuaireNotificationService {
 
     private final JavaMailSender mailSender;
-
     @Value("${app.annuaire.moderateurs-email:moderateur@ton-association.cd}")
     private String moderateursEmail;
 
     @Async
-    public void notifierNouvelleEntree(AnnuaireEntree entree) {
+    public void notifierNouvelleEntree(AnnuaireEntree e) {
         try {
             SimpleMailMessage msg = new SimpleMailMessage();
             msg.setTo(moderateursEmail);
-            msg.setSubject("[Portail RDC] Nouvelle entrée à modérer : " + entree.getNom());
-            msg.setText("""
-                Une nouvelle entrée a été soumise à l'annuaire.
-
-                Nom       : %s
-                Catégorie : %s
-                Zone      : %s
-                Adresse   : %s
-
-                Connectez-vous au tableau de bord admin pour valider ou rejeter.
-                """.formatted(
-                    entree.getNom(),
-                    entree.getCategorie(),
-                    entree.getZone() != null ? entree.getZone() : "—",
-                    entree.getAdresse() != null ? entree.getAdresse() : "—"
-            ));
+            msg.setSubject("[Portail RDC] Nouvelle entrée à modérer : " + e.getNom());
+            msg.setText("Nom: " + e.getNom() + "\nCatégorie: " + e.getCategorie()
+                    + "\nZone: " + (e.getZone() != null ? e.getZone() : "—")
+                    + "\n\nConnectez-vous pour modérer.");
             mailSender.send(msg);
-            log.debug("[Notif] Email envoyé pour nouvelle entrée : {}", entree.getNom());
-        } catch (Exception e) {
-            log.warn("[Notif] Impossible d'envoyer l'email de notification : {}", e.getMessage());
+        } catch (Exception ex) {
+            log.warn("[Notif] Impossible d'envoyer l'email : {}", ex.getMessage());
         }
     }
 

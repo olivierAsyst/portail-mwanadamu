@@ -69,7 +69,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET,  "/annuaire/{slug}").permitAll()
                 .requestMatchers(HttpMethod.POST, "/annuaire").permitAll()
                 // Signalements publics
-                .requestMatchers(HttpMethod.GET,  "/signalements/carte").permitAll()
+                .requestMatchers(HttpMethod.GET,  "/signalements/carte", "/signalements/proximite").permitAll()
                 .requestMatchers(HttpMethod.POST, "/signalements").permitAll()
                 // Admin users
                 .requestMatchers("/admin/users/**").hasRole("ADMIN")
